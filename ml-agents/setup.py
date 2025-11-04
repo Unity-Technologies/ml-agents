@@ -1,3 +1,7 @@
+"""
+Changes:
+Changed python_requires to 3.11, grpcio, numpy, protobuf upper limits removed
+"""
 import os
 import sys
 
@@ -48,19 +52,22 @@ setup(
         "Intended Audience :: Developers",
         "Topic :: Scientific/Engineering :: Artificial Intelligence",
         "License :: OSI Approved :: Apache Software License",
-        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.10,3.11",
     ],
     # find_namespace_packages will recurse through the directories and find all the packages
     packages=find_packages(exclude=["*.tests", "*.tests.*", "tests.*", "tests"]),
     zip_safe=False,
     install_requires=[
         # Test-only dependencies should go in test_requirements.txt, not here.
-        "grpcio>=1.11.0,<=1.48.2",
+        # "grpcio>=1.11.0,<=1.48.2",
+        "grpcio>=1.11.0",
         "h5py>=2.9.0",
         f"mlagents_envs=={VERSION}",
-        "numpy>=1.23.5,<1.24.0",
+        # "numpy>=1.23.5,<1.24.0",
+        "numpy>=1.23.5",
         "Pillow>=4.2.1",
-        "protobuf>=3.6,<3.21",
+        # "protobuf>=3.6,<3.21",
+        "protobuf>=3.6",
         "pyyaml>=3.1.0",
         "torch>=2.1.1",
         "tensorboard>=2.14",
@@ -74,7 +81,8 @@ setup(
         'pypiwin32==223;platform_system=="Windows"',
         "onnx==1.15.0",
     ],
-    python_requires=">=3.10.1,<=3.10.12",
+    # python_requires=">=3.10.1,<=3.10.12",
+    python_requires=">=3.10.1",
     entry_points={
         "console_scripts": [
             "mlagents-learn=mlagents.trainers.learn:main",

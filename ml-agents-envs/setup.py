@@ -1,3 +1,8 @@
+"""
+Changes:
+Changed python_requires for compatability with 3.11 (and possibly higher), removed upper limit for pettingzoo, numpy, protobuf, grpcio
+"""
+
 import os
 import sys
 from setuptools import setup, find_packages
@@ -54,16 +59,21 @@ setup(
     zip_safe=False,
     install_requires=[
         "cloudpickle",
-        "grpcio>=1.11.0,<=1.48.2",
+        # "grpcio>=1.11.0,<=1.48.2",
+        "grpcio>=1.11.0",
         "Pillow>=4.2.1",
-        "protobuf>=3.6,<3.21",
+        # "protobuf>=3.6,<3.21",
+        "protobuf>=3.6",
         "pyyaml>=3.1.0",
         "gym>=0.21.0",
-        "pettingzoo==1.15.0",
-        "numpy>=1.23.5,<1.24.0",
+        # "pettingzoo==1.15.0",
+        "pettingzoo>=1.15.0",
+        # "numpy>=1.23.5,<1.24.0",
+        "numpy>=1.23.5",
         "filelock>=3.4.0",
     ],
-    python_requires=">=3.10.1,<=3.10.12",
+    # python_requires=">=3.10.1,<=3.10.12",
+    python_requires=">=3.10.1",
     # TODO: Remove this once mypy stops having spurious setuptools issues.
     cmdclass={"verify": VerifyVersionCommand},  # type: ignore
 )
