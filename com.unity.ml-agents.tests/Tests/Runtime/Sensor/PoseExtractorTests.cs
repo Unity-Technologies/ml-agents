@@ -214,6 +214,9 @@ namespace Unity.MLAgents.Tests
         [Test]
         public void TestExpectedRoot()
         {
+#if !DEBUG
+            Assert.Ignore("The root parent index check is only compiled with DEBUG");
+#endif
             Assert.Throws<UnityAgentsException>(() =>
             {
                 var unused = new BadPoseExtractor();
