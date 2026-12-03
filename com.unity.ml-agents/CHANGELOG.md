@@ -16,6 +16,7 @@ and this project adheres to
 - Removed the AAA Certificate Services root from the TLS root list embedded in `Grpc.Core.dll`, following the eMudhra intermediate CA compromise.
 
 #### ml-agents / ml-agents-envs
+- Fixed PettingZoo wrappers (`UnityAECEnv` / `UnityParallelEnv`) writing only the first component of a multi-dimensional action into every action dimension. (#6341)
 - Fixed PPO and POCA value estimates being overwritten by returns in the training buffer, preventing value loss clipping around the original predictions. (#6281, #6337)
 
 ## [4.1.0] - 2026-07-27
