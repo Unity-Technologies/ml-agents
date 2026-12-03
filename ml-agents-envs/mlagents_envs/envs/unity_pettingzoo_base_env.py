@@ -6,6 +6,16 @@ from mlagents_envs.base_env import BaseEnv, ActionTuple
 from mlagents_envs.envs.env_helpers import _agent_id_to_behavior, _unwrap_batch_steps
 
 
+def _action_row(action_array: np.ndarray) -> np.ndarray:
+    """Return the 1-D action vector for a single agent.
+
+    PettingZoo actions are 1-D. ActionTuple also accepts a (1, n) row.
+    Using ``array[0]`` on a 1-D array yields a scalar, which then broadcasts
+    to every component of the agent's action row.
+    """
+    return np.asarray(action_array).reshape(-1)
+
+
 class UnityPettingzooBaseEnv:
     """
     Unity Petting Zoo base environment.
@@ -171,11 +181,11 @@ class UnityPettingzooBaseEnv:
             if action.continuous is not None:
                 self._current_action[current_behavior].continuous[
                     current_index
-                ] = action.continuous[0]
+                ] = _action_row(action.continuous)
             if action.discrete is not None:
                 self._current_action[current_behavior].discrete[
                     current_index
-                ] = action.discrete[0]
+                ] = _action_row(action.discrete)
         else:
             self._live_agents.remove(current_agent)
             del self._observations[current_agent]
