@@ -155,7 +155,8 @@ namespace Unity.MLAgents.Actuators
         /// <returns>true if the current ActionSegment is equal to the other parameter; otherwise, false.</returns>
         public bool Equals(ActionSegment<T> other)
         {
-            return Offset == other.Offset && Length == other.Length && Array.SequenceEqual(other.Array);
+            return Offset == other.Offset && Length == other.Length &&
+                (Array ?? System.Array.Empty<T>()).SequenceEqual(other.Array ?? System.Array.Empty<T>());
         }
 
         /// <summary>
@@ -168,7 +169,13 @@ namespace Unity.MLAgents.Actuators
             {
                 var hashCode = Offset;
                 hashCode = (hashCode * 397) ^ Length;
-                hashCode = (hashCode * 397) ^ (Array != null ? Array.GetHashCode() : 0);
+                if (Array != null)
+                {
+                    foreach (var item in Array)
+                    {
+                        hashCode = (hashCode * 397) ^ item.GetHashCode();
+                    }
+                }
                 return hashCode;
             }
         }
