@@ -202,6 +202,58 @@ namespace Unity.MLAgents.Tests
             var sensors = gridSensorComponent.CreateSensors();
             Assert.IsInstanceOf(typeof(StackingSensor), sensors[0]);
         }
+
+        [TestCase(2, 3)]
+        [TestCase(3, 2)]
+        [TestCase(3, 3)]
+        public void TestWriteGridLayout(int gridSizeX, int gridSizeZ)
+        {
+            var gridSensor = new GridSensorBase("grid", Vector3.one, new Vector3Int(gridSizeX, 1, gridSizeZ), new[] { k_Tag1 }, SensorCompressionType.None);
+            var expected = new float[1, gridSizeX, gridSizeZ];
+            for (var x = 0; x < gridSizeX; x++)
+            {
+                for (var z = 0; z < gridSizeZ; z++)
+                {
+                    var cellIndex = x * gridSizeZ + z;
+                    gridSensor.PerceptionBuffer[cellIndex] = cellIndex + 1;
+                    expected[0, gridSizeX - 1 - x, z] = cellIndex + 1;
+                }
+            }
+
+            Assert.IsTrue(SensorHelper.CompareObservation(gridSensor, expected, out var errorMessage), errorMessage);
+            gridSensor.Dispose();
+        }
+
+        [TestCase(2, 3)]
+        [TestCase(3, 2)]
+        [TestCase(3, 3)]
+        public void TestCompressedGridLayout(int gridSizeX, int gridSizeZ)
+        {
+            var gridSensor = new OneHotGridSensor("grid", Vector3.one, new Vector3Int(gridSizeX, 1, gridSizeZ), new[] { k_Tag1 }, SensorCompressionType.PNG);
+            var shape = gridSensor.GetObservationSpec().Shape;
+            for (var cellIndex = 0; cellIndex < gridSizeX * gridSizeZ; cellIndex++)
+            {
+                gridSensor.PerceptionBuffer[cellIndex] = (cellIndex + 1) * 10 / 255f;
+            }
+
+            var texture = new Texture2D(1, 1);
+            texture.LoadImage(gridSensor.GetCompressedObservation());
+            Assert.AreEqual(shape[1], texture.height);
+            Assert.AreEqual(shape[2], texture.width);
+
+            var pixels = texture.GetPixels32();
+            for (var x = 0; x < gridSizeX; x++)
+            {
+                for (var z = 0; z < gridSizeZ; z++)
+                {
+                    var h = gridSizeX - 1 - x;
+                    Assert.AreEqual((x * gridSizeZ + z + 1) * 10, pixels[(texture.height - 1 - h) * texture.width + z].r);
+                }
+            }
+
+            Object.DestroyImmediate(texture);
+            gridSensor.Dispose();
+        }
     }
 }
 #endif

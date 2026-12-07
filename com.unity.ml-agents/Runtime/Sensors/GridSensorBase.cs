@@ -76,7 +76,7 @@ namespace Unity.MLAgents.Sensors
             m_NumCells = m_GridSize.x * m_GridSize.z;
             m_CellObservationSize = GetCellObservationSize();
             m_ObservationSpec = ObservationSpec.Visual(m_CellObservationSize, m_GridSize.x, m_GridSize.z);
-            m_PerceptionTexture = new Texture2D(m_GridSize.x, m_GridSize.z, TextureFormat.RGB24, false);
+            m_PerceptionTexture = new Texture2D(m_GridSize.z, m_GridSize.x, TextureFormat.RGB24, false);
 
             ResetPerceptionBuffer();
         }
@@ -320,9 +320,9 @@ namespace Unity.MLAgents.Sensors
             using (TimerStack.Instance.Scoped("GridSensor.Write"))
             {
                 int index = 0;
-                for (var h = m_GridSize.z - 1; h >= 0; h--)
+                for (var h = m_GridSize.x - 1; h >= 0; h--)
                 {
-                    for (var w = 0; w < m_GridSize.x; w++)
+                    for (var w = 0; w < m_GridSize.z; w++)
                     {
                         for (var d = 0; d < m_CellObservationSize; d++)
                         {
