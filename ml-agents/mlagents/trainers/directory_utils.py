@@ -1,8 +1,11 @@
 import os
 from typing import Optional
+from mlagents_envs.logging_util import get_logger
 from mlagents.trainers.exception import UnityTrainerException
 from mlagents.trainers.settings import TrainerSettings
 from mlagents.trainers.model_saver.torch_model_saver import DEFAULT_CHECKPOINT_NAME
+
+logger = get_logger(__name__)
 
 
 def validate_existing_directories(
@@ -55,15 +58,38 @@ def setup_init_path(
     :param init_dir: Path to run-id dir to initialize from
     """
     for behavior_name, ts in behaviors.items():
-        if ts.init_path is None:
-            # set default if None
-            ts.init_path = os.path.join(
-                init_dir, behavior_name, DEFAULT_CHECKPOINT_NAME
+        setup_behavior_init_path(behavior_name, ts, init_dir)
+
+
+def setup_behavior_init_path(
+    behavior_name: str,
+    ts: TrainerSettings,
+    init_dir: str,
+    default_required: bool = True,
+) -> None:
+    """
+    Setup full init_path to checkpoint file to initialize one behavior's policy from
+    :param behavior_name: name of the behavior
+    :param ts: TrainerSettings of the behavior
+    :param init_dir: Path to run-id dir to initialize from
+    :param default_required: If False and no init_path was given, a missing default
+    checkpoint logs a warning and leaves init_path None (the policy starts from
+    scratch) instead of raising. An init_path given in the settings must always exist.
+    """
+    if ts.init_path is None:
+        default_path = os.path.join(init_dir, behavior_name, DEFAULT_CHECKPOINT_NAME)
+        if not default_required and not os.path.isfile(default_path):
+            logger.warning(
+                f"Behavior {behavior_name} has no checkpoint at {default_path} to "
+                "initialize from. It will be trained from scratch."
             )
-        elif not os.path.dirname(ts.init_path):
-            # update to full path if just the file name
-            ts.init_path = os.path.join(init_dir, behavior_name, ts.init_path)
-        _validate_init_full_path(ts.init_path)
+            return
+        # set default if None
+        ts.init_path = default_path
+    elif not os.path.dirname(ts.init_path):
+        # update to full path if just the file name
+        ts.init_path = os.path.join(init_dir, behavior_name, ts.init_path)
+    _validate_init_full_path(ts.init_path)
 
 
 def _validate_init_full_path(init_file: str) -> None:

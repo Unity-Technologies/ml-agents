@@ -8,7 +8,7 @@ from mlagents.trainers.trainer import TrainerFactory
 from mlagents.trainers.cli_utils import load_config, _load_config
 from mlagents.trainers.ppo.trainer import PPOTrainer
 from mlagents.trainers.exception import TrainerConfigError, UnityTrainerException
-from mlagents.trainers.settings import RunOptions
+from mlagents.trainers.settings import RunOptions, TrainerSettings
 from mlagents.trainers.tests.dummy_config import ppo_dummy_config
 from mlagents.trainers.environment_parameter_manager import EnvironmentParameterManager
 from mlagents.trainers.directory_utils import (
@@ -192,3 +192,121 @@ def test_setup_init_path(tmpdir, dir_exists):
             setup_init_path(
                 run_options.behaviors, run_options.checkpoint_settings.maybe_init_path
             )
+
+
+def _write_checkpoint(init_dir, behavior_name, file_name="checkpoint.pt"):
+    os.makedirs(os.path.join(init_dir, behavior_name), exist_ok=True)
+    with open(os.path.join(init_dir, behavior_name, file_name), "w") as f:
+        f.write("content")
+
+
+def _make_trainer_factory(tmp_path, run_options, init_dir, load_model=False):
+    return TrainerFactory(
+        trainer_config=run_options.behaviors,
+        output_path=os.path.join(str(tmp_path), "new_run"),
+        train_model=True,
+        load_model=load_model,
+        seed=42,
+        param_manager=EnvironmentParameterManager(),
+        init_path=init_dir,
+    )
+
+
+@pytest.mark.parametrize("use_default_settings", [True, False])
+def test_initialize_from_behavior_not_in_config(tmp_path, use_default_settings):
+    """
+    --initialize-from must also apply to behaviors that are not listed under
+    `behaviors`: those configured by `default_settings`, or by the built-in defaults
+    when no config file is given. They only enter the trainer config when they
+    connect, after learn.py has called setup_init_path.
+    """
+    TrainerSettings.default_override = None
+    try:
+        init_dir = os.path.join(str(tmp_path), "old_run")
+        if use_default_settings:
+            run_options = RunOptions.from_dict(
+                {
+                    "default_settings": {"trainer_type": "ppo"},
+                    "behaviors": {
+                        "Listed": {"trainer_type": "ppo", "init_path": "Listed-5.pt"}
+                    },
+                }
+            )
+            _write_checkpoint(init_dir, "Listed", "Listed-5.pt")
+        else:
+            run_options = RunOptions()
+            run_options.behaviors.set_config_specified(False)
+        _write_checkpoint(init_dir, "Unlisted")
+        # learn.py sets up init_path for the behaviors known at startup
+        setup_init_path(run_options.behaviors, init_dir)
+
+        trainer_factory = _make_trainer_factory(tmp_path, run_options, init_dir)
+        trainer = trainer_factory.generate("Unlisted")
+        expected = os.path.join(init_dir, "Unlisted", "checkpoint.pt")
+        assert trainer.trainer_settings.init_path == expected
+        assert trainer.model_saver.initialize_path == expected
+
+        if use_default_settings:
+            # A listed behavior keeps the full path learn.py set up
+            trainer = trainer_factory.generate("Listed")
+            expected = os.path.join(init_dir, "Listed", "Listed-5.pt")
+            assert trainer.trainer_settings.init_path == expected
+            # Each behavior gets its own copy of the default settings
+            assert TrainerSettings.default_override.init_path is None
+
+        # A behavior that is not in the old run is trained from scratch, with a
+        # warning, as before.
+        with patch("mlagents.trainers.directory_utils.logger.warning") as warning:
+            trainer = trainer_factory.generate("NewBehavior")
+        warning.assert_called_once()
+        assert "NewBehavior" in warning.call_args[0][0]
+        assert trainer.trainer_settings.init_path is None
+        assert trainer.model_saver.initialize_path is None
+    finally:
+        TrainerSettings.default_override = None
+
+
+def test_initialize_from_init_path_in_default_settings(tmp_path):
+    """
+    An init_path given in default_settings is expanded for each behavior, and must
+    exist.
+    """
+    TrainerSettings.default_override = None
+    try:
+        init_dir = os.path.join(str(tmp_path), "old_run")
+        run_options = RunOptions.from_dict(
+            {"default_settings": {"trainer_type": "ppo", "init_path": "custom.pt"}}
+        )
+        _write_checkpoint(init_dir, "Unlisted", "custom.pt")
+        setup_init_path(run_options.behaviors, init_dir)
+
+        trainer_factory = _make_trainer_factory(tmp_path, run_options, init_dir)
+        trainer = trainer_factory.generate("Unlisted")
+        expected = os.path.join(init_dir, "Unlisted", "custom.pt")
+        assert trainer.trainer_settings.init_path == expected
+        assert trainer.model_saver.initialize_path == expected
+        assert TrainerSettings.default_override.init_path == "custom.pt"
+
+        with pytest.raises(UnityTrainerException):
+            trainer_factory.generate("NoCheckpoint")
+    finally:
+        TrainerSettings.default_override = None
+
+
+def test_initialize_from_ignored_when_resuming(tmp_path):
+    TrainerSettings.default_override = None
+    try:
+        init_dir = os.path.join(str(tmp_path), "old_run")
+        run_options = RunOptions.from_dict(
+            {"default_settings": {"trainer_type": "ppo"}}
+        )
+        _write_checkpoint(init_dir, "Unlisted")
+
+        trainer_factory = _make_trainer_factory(
+            tmp_path, run_options, init_dir, load_model=True
+        )
+        trainer = trainer_factory.generate("Unlisted")
+        assert trainer.trainer_settings.init_path is None
+        assert trainer.model_saver.initialize_path is None
+    finally:
+        TrainerSettings.default_override = None

@@ -8,6 +8,7 @@ from mlagents.trainers.trainer import Trainer
 from mlagents.trainers.ghost.trainer import GhostTrainer
 from mlagents.trainers.ghost.controller import GhostController
 from mlagents.trainers.settings import TrainerSettings
+from mlagents.trainers.directory_utils import setup_behavior_init_path
 from mlagents.plugins import all_trainer_types
 
 
@@ -40,7 +41,7 @@ class TrainerFactory:
         initialized.
         :param param_manager: The EnvironmentParameterManager that will dictate when/if
         the EnvironmentParameters must change.
-        :param init_path: Path from which to load model.
+        :param init_path: Path to the run-id directory to initialize the models from.
         :param multi_gpu: If True, multi-gpu will be used. (currently not available)
         """
         self.trainer_config = trainer_config
@@ -55,6 +56,15 @@ class TrainerFactory:
 
     def generate(self, behavior_name: str) -> Trainer:
         trainer_settings = self.trainer_config[behavior_name]
+        if self.init_path is not None and not self.load_model:
+            # learn.py sets up init_path only for the behaviors listed in the config
+            # file. Other behaviors (configured by default_settings, or by the default
+            # TrainerSettings when there is no config file) are added to
+            # trainer_config when they connect, so set up their init_path here. One
+            # that is not in the run to initialize from starts from scratch.
+            setup_behavior_init_path(
+                behavior_name, trainer_settings, self.init_path, default_required=False
+            )
         return TrainerFactory._initialize_trainer(
             trainer_settings,
             behavior_name,
