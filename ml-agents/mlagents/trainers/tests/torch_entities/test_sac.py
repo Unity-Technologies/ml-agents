@@ -8,6 +8,7 @@ from mlagents.trainers.sac.optimizer_torch import TorchSACOptimizer
 from mlagents.trainers.sac.trainer import SACTrainer
 from mlagents.trainers.policy.torch_policy import TorchPolicy
 from mlagents.trainers.torch_entities.networks import SimpleActor
+from mlagents.trainers.torch_entities.action_log_probs import ActionLogProbs
 from mlagents.trainers.tests import mock_brain as mb
 from mlagents.trainers.settings import NetworkSettings, TrainerSettings
 from mlagents.trainers.tests.dummy_config import (  # noqa: F401
@@ -156,6 +157,82 @@ def test_sac_buffer_truncate(dummy_config: TrainerSettings) -> None:
         sac_trainer.update_buffer.num_experiences % sac_trainer.policy.sequence_length
         == 0
     )
+
+
+def test_sac_value_loss_hybrid_entropy_bonus(dummy_config):
+    # The soft value target is V = E[min Q] + alpha_d * H(pi_d) - alpha_c * log pi_c
+    torch.manual_seed(0)
+    behavior_spec = mb.setup_test_hybrid_behavior_specs(
+        continuous_action_space=2, discrete_action_space=[3], vector_obs_space=4
+    )
+    policy = TorchPolicy(
+        0,
+        behavior_spec,
+        dummy_config.network_settings,
+        SimpleActor,
+        {"conditional_sigma": False, "tanh_squash": False},
+    )
+    optimizer = TorchSACOptimizer(policy, dummy_config)
+    with torch.no_grad():
+        optimizer._log_ent_coef.continuous.fill_(0.0)
+        optimizer._log_ent_coef.discrete.fill_(0.0)
+    batch_size = 5
+    cont_log_probs = torch.randn(batch_size, 2) - 1.0
+    disc_log_probs = torch.log_softmax(torch.randn(batch_size, 3), dim=1)
+    log_probs = ActionLogProbs(
+        cont_log_probs, [disc_log_probs[:, :1]], [disc_log_probs]
+    )
+    q1p_out = {"extrinsic": torch.randn(batch_size, 3)}
+    q2p_out = {"extrinsic": torch.randn(batch_size, 3)}
+    values = {"extrinsic": torch.zeros(batch_size)}
+    masks = torch.ones(batch_size, dtype=torch.bool)
+
+    disc_probs = disc_log_probs.exp()
+    min_q = torch.min(
+        (q1p_out["extrinsic"] * disc_probs).sum(dim=1),
+        (q2p_out["extrinsic"] * disc_probs).sum(dim=1),
+    )
+    v_target = (
+        min_q - (disc_probs * disc_log_probs).sum(dim=1) - cont_log_probs.sum(dim=1)
+    )
+    expected = 0.5 * torch.mean((values["extrinsic"] - v_target) ** 2)
+
+    value_loss = optimizer.sac_value_loss(log_probs, values, q1p_out, q2p_out, masks)
+    assert value_loss.item() == pytest.approx(expected.item(), rel=1e-5)
+
+
+def test_sac_q_and_value_loss_ignore_masked_steps(dummy_config):
+    torch.manual_seed(0)
+    optimizer = create_sac_optimizer_mock(
+        dummy_config, use_rnn=False, use_discrete=False, use_visual=False
+    )
+    batch_size = 6
+    q1 = {"extrinsic": torch.randn(batch_size)}
+    q2 = {"extrinsic": torch.randn(batch_size)}
+    target_values = {"extrinsic": torch.randn(batch_size)}
+    rewards = {"extrinsic": torch.randn(batch_size)}
+    dones = torch.zeros(batch_size)
+    masks = torch.tensor([1, 1, 1, 0, 0, 0], dtype=torch.bool)
+
+    q1_loss, q2_loss = optimizer.sac_q_loss(
+        q1, q2, target_values, dones, rewards, masks
+    )
+    backup = rewards["extrinsic"] + optimizer.gammas[0] * target_values["extrinsic"]
+    expected_q1 = 0.5 * ((backup - q1["extrinsic"]) ** 2)[masks].mean()
+    expected_q2 = 0.5 * ((backup - q2["extrinsic"]) ** 2)[masks].mean()
+    assert q1_loss.item() == pytest.approx(expected_q1.item(), rel=1e-5)
+    assert q2_loss.item() == pytest.approx(expected_q2.item(), rel=1e-5)
+
+    cont_log_probs = torch.randn(batch_size, VECTOR_ACTION_SPACE)
+    log_probs = ActionLogProbs(cont_log_probs, None, None)
+    values = {"extrinsic": torch.randn(batch_size)}
+    value_loss = optimizer.sac_value_loss(log_probs, values, q1, q2, masks)
+    ent_coef = optimizer._log_ent_coef.continuous.exp().detach()
+    v_target = torch.min(q1["extrinsic"], q2["extrinsic"]) - ent_coef * torch.sum(
+        cont_log_probs, dim=1
+    )
+    expected_value = 0.5 * ((values["extrinsic"] - v_target) ** 2)[masks].mean()
+    assert value_loss.item() == pytest.approx(expected_value.item(), rel=1e-5)
 
 
 if __name__ == "__main__":
