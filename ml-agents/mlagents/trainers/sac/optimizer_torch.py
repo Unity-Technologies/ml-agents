@@ -262,10 +262,12 @@ class TorchSACOptimizer(TorchOptimizer):
                     * target_values[name]
                 )
             _q1_loss = 0.5 * ModelUtils.masked_mean(
-                torch.nn.functional.mse_loss(q_backup, q1_stream), loss_masks
+                torch.nn.functional.mse_loss(q_backup, q1_stream, reduction="none"),
+                loss_masks,
             )
             _q2_loss = 0.5 * ModelUtils.masked_mean(
-                torch.nn.functional.mse_loss(q_backup, q2_stream), loss_masks
+                torch.nn.functional.mse_loss(q_backup, q2_stream, reduction="none"),
+                loss_masks,
             )
 
             q1_losses.append(_q1_loss)
@@ -328,7 +330,10 @@ class TorchSACOptimizer(TorchOptimizer):
                         _cont_ent_coef * log_probs.continuous_tensor, dim=1
                     )
                 value_loss = 0.5 * ModelUtils.masked_mean(
-                    torch.nn.functional.mse_loss(values[name], v_backup), loss_masks
+                    torch.nn.functional.mse_loss(
+                        values[name], v_backup, reduction="none"
+                    ),
+                    loss_masks,
                 )
                 value_losses.append(value_loss)
         else:
@@ -351,13 +356,15 @@ class TorchSACOptimizer(TorchOptimizer):
                     )
                     # Add continuous entropy bonus to minimum Q
                     if self._action_spec.continuous_size > 0:
-                        v_backup += torch.sum(
+                        v_backup -= torch.sum(
                             _cont_ent_coef * log_probs.continuous_tensor,
                             dim=1,
                             keepdim=True,
                         )
                 value_loss = 0.5 * ModelUtils.masked_mean(
-                    torch.nn.functional.mse_loss(values[name], v_backup.squeeze()),
+                    torch.nn.functional.mse_loss(
+                        values[name], v_backup.squeeze(), reduction="none"
+                    ),
                     loss_masks,
                 )
                 value_losses.append(value_loss)

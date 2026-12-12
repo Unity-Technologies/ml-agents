@@ -17,6 +17,7 @@ and this project adheres to
 
 #### ml-agents / ml-agents-envs
 - Fixed PPO and POCA value estimates being overwritten by returns in the training buffer, preventing value loss clipping around the original predictions. (#6281, #6337)
+- Fixed the sign of the continuous entropy term in the SAC value target for hybrid (continuous + discrete) action spaces, and applied the loss masks to the SAC Q and value losses so padded steps of recurrent sequences are ignored.
 
 ## [4.1.0] - 2026-07-27
 ### Major Changes
