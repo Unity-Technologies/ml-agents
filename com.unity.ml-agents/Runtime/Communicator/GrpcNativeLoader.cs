@@ -24,6 +24,10 @@ namespace Unity.MLAgents
 
         static bool s_Installed;
         static MethodInfo s_TryLoad;
+        static EventInfo s_ResolvingEvent;
+        static EventInfo s_UnloadingEvent;
+        static Delegate s_ResolvingHandler;
+        static Delegate s_UnloadingHandler;
 
         internal static void EnsureInstalled()
         {
@@ -56,7 +60,8 @@ namespace Unity.MLAgents
                 var getLoadContext = loadContextType.GetMethod(
                     "GetLoadContext", BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Assembly) }, null);
                 var resolvingEvent = loadContextType.GetEvent("ResolvingUnmanagedDll");
-                if (s_TryLoad == null || getLoadContext == null || resolvingEvent == null)
+                var unloadingEvent = loadContextType.GetEvent("Unloading");
+                if (s_TryLoad == null || getLoadContext == null || resolvingEvent == null || unloadingEvent == null)
                 {
                     return;
                 }
@@ -68,13 +73,29 @@ namespace Unity.MLAgents
                     return;
                 }
 
-                Func<Assembly, string, IntPtr> handler = Resolve;
-                resolvingEvent.AddEventHandler(loadContext, handler);
+                // Handlers into this assembly would keep its unloading load context alive, so remove them on unload
+                var onUnloading = typeof(GrpcNativeLoader).GetMethod(
+                    nameof(OnUnloading), BindingFlags.NonPublic | BindingFlags.Static);
+                s_UnloadingHandler = Delegate.CreateDelegate(unloadingEvent.EventHandlerType, onUnloading);
+                s_ResolvingHandler = new Func<Assembly, string, IntPtr>(Resolve);
+                s_ResolvingEvent = resolvingEvent;
+                s_UnloadingEvent = unloadingEvent;
+
+                unloadingEvent.AddEventHandler(loadContext, s_UnloadingHandler);
+                resolvingEvent.AddEventHandler(loadContext, s_ResolvingHandler);
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"ML-Agents: unable to install gRPC native library fallback: {e}");
             }
+        }
+
+        static void OnUnloading(object loadContext)
+        {
+            s_ResolvingEvent.RemoveEventHandler(loadContext, s_ResolvingHandler);
+            s_UnloadingEvent.RemoveEventHandler(loadContext, s_UnloadingHandler);
+            s_ResolvingHandler = null;
+            s_UnloadingHandler = null;
         }
 
         static IntPtr Resolve(Assembly assembly, string libraryName)
