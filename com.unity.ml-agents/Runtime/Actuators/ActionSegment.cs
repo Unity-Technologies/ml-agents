@@ -85,7 +85,7 @@ namespace Unity.MLAgents.Actuators
             {
                 if (index < 0 || index >= Length)
                 {
-                    throw new IndexOutOfRangeException($"Index out of bounds, expected a number between 0 and {Length}");
+                    throw new IndexOutOfRangeException($"Index out of bounds, expected a number between 0 and {Length - 1}");
                 }
                 return Array[Offset + index];
             }
@@ -93,7 +93,7 @@ namespace Unity.MLAgents.Actuators
             {
                 if (index < 0 || index >= Length)
                 {
-                    throw new IndexOutOfRangeException($"Index out of bounds, expected a number between 0 and {Length}");
+                    throw new IndexOutOfRangeException($"Index out of bounds, expected a number between 0 and {Length - 1}");
                 }
                 Array[Offset + index] = value;
             }
