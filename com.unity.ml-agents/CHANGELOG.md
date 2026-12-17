@@ -18,6 +18,14 @@ and this project adheres to
 #### ml-agents / ml-agents-envs
 - Fixed PPO and POCA value estimates being overwritten by returns in the training buffer, preventing value loss clipping around the original predictions. (#6281, #6337)
 
+### Bug Fixes
+#### com.unity.ml-agents (C#)
+- Fixed the `ActionSegment` indexer accepting an index equal to `Length`, which read or overwrote the next actuator's first action. (#6354)
+- Fixed `RayPerceptionSensorComponentBase` producing NaN ray angles when `RaysPerDirection` is 0 and `AlternatingRayOrder` is off. (#6354)
+- Fixed `BrainParameters.Clone` throwing a `NullReferenceException` when `VectorActionDescriptions` is null, and the clone sharing the `BranchSizes` array with the original. (#6354)
+- Fixed `ActionSegment` and `ActionBuffers` returning different hash codes for equal values, and `ActionSegment.Equals` throwing on a default segment. (#6354)
+- Fixed `GridSensorBase` throwing an `IndexOutOfRangeException` when writing observations for a non-square grid, and producing PNG observations whose size did not match the observation spec. (#6354)
+
 ## [4.1.0] - 2026-07-27
 ### Major Changes
 #### ml-agents / ml-agents-envs
