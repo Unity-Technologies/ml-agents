@@ -114,9 +114,9 @@ namespace Unity.MLAgents.Policies
             {
                 VectorObservationSize = VectorObservationSize,
                 NumStackedVectorObservations = NumStackedVectorObservations,
-                VectorActionDescriptions = (string[])VectorActionDescriptions.Clone(),
-                ActionSpec = new ActionSpec(ActionSpec.NumContinuousActions, ActionSpec.BranchSizes),
-                VectorActionSize = (int[])VectorActionSize.Clone(),
+                VectorActionDescriptions = (string[])VectorActionDescriptions?.Clone(),
+                ActionSpec = new ActionSpec(ActionSpec.NumContinuousActions, (int[])ActionSpec.BranchSizes?.Clone()),
+                VectorActionSize = (int[])VectorActionSize?.Clone(),
                 VectorActionSpaceType = VectorActionSpaceType,
             };
 #pragma warning restore CS0618

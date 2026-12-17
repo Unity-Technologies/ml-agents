@@ -279,7 +279,7 @@ namespace Unity.MLAgents.Sensors
             // Example:
             // { 90 - 3*delta, 90 - 2*delta, ..., 90, 90 + delta, ..., 90 + 3*delta }
             var anglesOut = new float[2 * raysPerDirection + 1];
-            var delta = maxRayDegrees / raysPerDirection;
+            var delta = raysPerDirection > 0 ? maxRayDegrees / raysPerDirection : 0f;
 
             for (var i = 0; i < 2 * raysPerDirection + 1; i++)
             {

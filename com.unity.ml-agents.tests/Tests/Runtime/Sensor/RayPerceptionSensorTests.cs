@@ -26,6 +26,9 @@ namespace Unity.MLAgents.Tests
             {
                 Assert.AreEqual(expectedAngles[i], angles[i], .01);
             }
+
+            Assert.AreEqual(new[] { 90f }, RayPerceptionSensorComponentBase.GetRayAnglesAlternating(0, 45f));
+            Assert.AreEqual(new[] { 90f }, RayPerceptionSensorComponentBase.GetRayAngles(0, 45f));
         }
     }
 

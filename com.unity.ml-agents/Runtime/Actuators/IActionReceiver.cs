@@ -152,7 +152,16 @@ namespace Unity.MLAgents.Actuators
         {
             unchecked
             {
-                return (ContinuousActions.GetHashCode() * 397) ^ DiscreteActions.GetHashCode();
+                var hashCode = 0;
+                for (var i = 0; i < ContinuousActions.Length; i++)
+                {
+                    hashCode = (hashCode * 397) ^ ContinuousActions[i].GetHashCode();
+                }
+                for (var i = 0; i < DiscreteActions.Length; i++)
+                {
+                    hashCode = (hashCode * 397) ^ DiscreteActions[i].GetHashCode();
+                }
+                return hashCode;
             }
         }
     }
