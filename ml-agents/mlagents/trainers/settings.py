@@ -734,9 +734,16 @@ class TrainerSettings(ExportableSettings):
             else:
                 super().__init__(TrainerSettings, *args)
             self._config_specified = True
+            self._deterministic: Optional[bool] = None
 
         def set_config_specified(self, require_config_specified: bool) -> None:
             self._config_specified = require_config_specified
+
+        def set_deterministic(self, deterministic: bool) -> None:
+            # Also applies to the behaviors that are added later by __missing__
+            self._deterministic = deterministic
+            for trainer_settings in self.values():
+                trainer_settings.network_settings.deterministic = deterministic
 
         def __missing__(self, key: Any) -> "TrainerSettings":
             if TrainerSettings.default_override is not None:
@@ -752,6 +759,8 @@ class TrainerSettings(ExportableSettings):
                     f"in the trainer configuration file. A default configuration will be used."
                 )
                 self[key] = TrainerSettings()
+            if self._deterministic is not None:
+                self[key].network_settings.deterministic = self._deterministic
             return self[key]
 
 
@@ -958,6 +967,13 @@ class RunOptions(ExportableSettings):
                 final_runoptions.behaviors[
                     behaviour
                 ].network_settings.deterministic = argparse_args["deterministic"]
+            # Behaviors that are not listed in the YAML are only created once they connect
+            if isinstance(
+                final_runoptions.behaviors, TrainerSettings.DefaultTrainerDict
+            ):
+                final_runoptions.behaviors.set_deterministic(
+                    argparse_args["deterministic"]
+                )
 
         return final_runoptions
 

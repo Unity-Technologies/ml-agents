@@ -5,6 +5,7 @@ from mlagents.trainers import learn
 from mlagents.trainers.trainer_controller import TrainerController
 from mlagents.trainers.learn import parse_command_line
 from mlagents.trainers.cli_utils import DetectDefault
+from mlagents.trainers.settings import TrainerSettings
 from mlagents_envs.exception import UnityEnvironmentException
 from mlagents.trainers.stats import StatsReporter
 from mlagents.trainers.environment_parameter_manager import EnvironmentParameterManager
@@ -44,6 +45,15 @@ MOCK_PARAMETER_YAML = """
         run_id: uselessrun
         initialize_from: notuselessrun
     debug: false
+    """
+
+
+MOCK_DEFAULT_SETTINGS_YAML = """
+    default_settings:
+        trainer_type: ppo
+    behaviors:
+        listed:
+            trainer_type: ppo
     """
 
 
@@ -261,3 +271,20 @@ def test_env_args(mock_file):
 
     opt = parse_command_line(full_args)
     assert opt.env_settings.env_args == ["--foo=bar", "--blah", "baz", "100"]
+
+
+@patch("builtins.open", new_callable=mock_open, read_data=MOCK_DEFAULT_SETTINGS_YAML)
+def test_deterministic_arg_default_settings(mock_file):
+    # --deterministic also applies to behaviors that use default_settings
+    DetectDefault.non_default_args.clear()
+    try:
+        opt = parse_command_line(["mytrainerpath"])
+        assert opt.behaviors["listed"].network_settings.deterministic is False
+        assert opt.behaviors["unlisted"].network_settings.deterministic is False
+
+        opt = parse_command_line(["mytrainerpath", "--deterministic"])
+        assert opt.behaviors["listed"].network_settings.deterministic is True
+        assert opt.behaviors["unlisted"].network_settings.deterministic is True
+    finally:
+        DetectDefault.non_default_args.clear()
+        TrainerSettings.default_override = None
